@@ -18,6 +18,7 @@ public class ForestWorld : MonoBehaviour {
         game.exit = SewerLayout.Exit;
         game.monsterSpawnPoints = SewerLayout.MonsterSpawns;
         CreatePickups();
+        game.hidingSpots = HidingSpotLayout.Create(transform);
         CreatePlayer(game);
         CreateMonster(game);
         LightLevel();
@@ -32,20 +33,47 @@ public class ForestWorld : MonoBehaviour {
     }
 
     void CreatePickups() {
-        var cardboard = ColoredMaterial("Cardboard", new Color(.64f, .52f, .32f));
-        var tin = ColoredMaterial("Can", new Color(.55f, .62f, .62f));
+        var models = Array.FindAll(Resources.LoadAll<GameObject>("Trash"),
+            model => model.transform.parent == null);
+        if (models.Length == 0) throw new InvalidOperationException("No trash models found in Resources/Trash.");
+
+        Shuffle(models);
+        var placements = new GameObject[SewerLayout.Litter.Length];
+        for (int i = 0; i < placements.Length; i++)
+            placements[i] = models[i % models.Length];
+        Shuffle(placements);
+
         var parent = new GameObject("Litter").transform;
         parent.SetParent(transform, false);
-        for (int i = 0; i < SewerLayout.Litter.Length; i++) {
-            bool can = i % 3 == 0;
-            var type = can ? PrimitiveType.Cylinder : i % 3 == 1 ? PrimitiveType.Cube : PrimitiveType.Sphere;
-            var item = GameObject.CreatePrimitive(type);
-            item.name = "Trash " + (i + 1);
-            item.transform.SetParent(parent, false);
-            item.transform.position = SewerLayout.Litter[i] + Vector3.up * (can ? .25f : .275f);
-            item.transform.localScale = can ? new Vector3(.3f, .25f, .3f) : Vector3.one * .55f;
-            item.GetComponent<Renderer>().sharedMaterial = can ? tin : cardboard;
+        for (int i = 0; i < placements.Length; i++) {
+            var item = new GameObject("Trash " + (i + 1));
+            item.transform.SetPositionAndRotation(SewerLayout.Litter[i], Quaternion.identity);
+            item.transform.SetParent(parent, true);
+            var visual = Instantiate(placements[i], item.transform, false);
+            visual.name = placements[i].name;
+
+            var renderers = visual.GetComponentsInChildren<MeshRenderer>();
+            if (renderers.Length == 0)
+                throw new InvalidOperationException("Trash model has no visible mesh: " + visual.name);
+            var bounds = renderers[0].bounds;
+            for (int j = 1; j < renderers.Length; j++) bounds.Encapsulate(renderers[j].bounds);
+            // Sit the lowest point on the walkway even when the artist's pivot differs.
+            var bottom = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            visual.transform.position += item.transform.position - bottom;
+            var box = item.AddComponent<BoxCollider>();
+            box.size = new Vector3(bounds.size.x + .05f, Mathf.Max(.09f, bounds.size.y), bounds.size.z + .05f);
+            box.center = Vector3.up * (box.size.y * .5f);
+            item.transform.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0f, 360f), 0);
             item.AddComponent<Pickup>();
+        }
+    }
+
+    static void Shuffle(GameObject[] models) {
+        for (int i = models.Length - 1; i > 0; i--) {
+            int j = UnityEngine.Random.Range(0, i + 1);
+            var swap = models[i];
+            models[i] = models[j];
+            models[j] = swap;
         }
     }
 
@@ -68,12 +96,13 @@ public class ForestWorld : MonoBehaviour {
         view.farClipPlane = 150f;
         view.fieldOfView = 75;
         view.clearFlags = CameraClearFlags.SolidColor;
-        view.backgroundColor = new Color(.025f, .035f, .04f);
+        view.backgroundColor = new Color(.012f, .018f, .022f);
+        cameraObject.AddComponent<RetroCameraView>();
         cameraObject.AddComponent<AudioListener>();
         game.player.view = view;
         var flashlight = cameraObject.AddComponent<Light>();
         flashlight.type = LightType.Spot;
-        flashlight.range = 25;
+        flashlight.range = 23;
         flashlight.spotAngle = 74;
         flashlight.innerSpotAngle = 38;
         flashlight.intensity = 9;
@@ -90,7 +119,6 @@ public class ForestWorld : MonoBehaviour {
         var agent = enemy.AddComponent<NavMeshAgent>();
         agent.radius = .38f;
         agent.height = 2;
-        agent.speed = 2;
         agent.angularSpeed = 240;
         agent.acceleration = 14;
         agent.stoppingDistance = .3f;
@@ -114,10 +142,18 @@ public class ForestWorld : MonoBehaviour {
     void LightLevel() {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = .014f;
-        RenderSettings.fogColor = new Color(.055f, .075f, .08f);
+        RenderSettings.fogDensity = .017f;
+        RenderSettings.fogColor = new Color(.038f, .051f, .06f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(.32f, .35f, .37f);
+        RenderSettings.ambientLight = new Color(.22f, .25f, .27f);
+        RenderSettings.reflectionIntensity = .65f;
+        var sewerLights = transform.Find("Sewer lighting");
+        if (sewerLights) {
+            foreach (var lamp in sewerLights.GetComponentsInChildren<Light>()) {
+                lamp.intensity *= .7f;
+                lamp.range *= .95f;
+            }
+        }
         Vector3 signPosition = SewerLayout.Exit + Vector3.up * 1.85f;
         var sign = new GameObject("Exit marker").AddComponent<TextMesh>();
         sign.transform.position = signPosition;

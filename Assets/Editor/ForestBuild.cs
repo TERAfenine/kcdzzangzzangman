@@ -11,6 +11,7 @@ using UnityEngine.SceneManagement;
 public static class ForestBuild {
     const string ScenePath = "Assets/Scenes/ForestCleanup.unity";
     const string MapPath = "Assets/Resources/Sewer/SewerMap.fbx";
+    const string MonsterPrefabPath = "Assets/Model/Assets/Changdae/ChangdaeCharacter.prefab";
 
     [Serializable]
     class SourceLight {
@@ -85,6 +86,11 @@ public static class ForestBuild {
         if (!world) world = new GameObject("Forest Cleanup").AddComponent<ForestWorld>();
         if (!world.baseMaterial)
             world.baseMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/ForestBase.mat");
+        if (!world.monsterVisualPrefab) {
+            world.monsterVisualPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MonsterPrefabPath);
+            if (!world.monsterVisualPrefab)
+                throw new InvalidOperationException("Missing monster prefab: " + MonsterPrefabPath);
+        }
         if (!world.sewerMap) {
             world.sewerMap = (GameObject)PrefabUtility.InstantiatePrefab(map, world.transform);
             world.sewerMap.name = "Sewer Map";

@@ -3702,7 +3702,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   baseMaterial: {fileID: 2100000, guid: 0af1b674250cf7e4ead04fe1ee78cc71, type: 2}
-  monsterVisualPrefab: {fileID: 0}
+  monsterVisualPrefab: {fileID: 4568737039916658040, guid: f52665f77cdc6f442a0cbd3956d487a6, type: 3}
   sewerMap: {fileID: 1133632296}
 --- !u!4 &1104364837
 Transform:

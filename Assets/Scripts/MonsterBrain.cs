@@ -3,8 +3,9 @@ using UnityEngine.AI;
 
 namespace ForestCleanup {
 [RequireComponent(typeof(NavMeshAgent))]
+[DefaultExecutionOrder(10)]
 public class MonsterBrain : MonoBehaviour {
-    public enum Mode { Wander, Chase }
+    public enum Mode { Wander, Chase, Capture }
     public Mode State { get; private set; }
     public Transform visualRoot;
     [Min(0.1f)] public float sightRange = 12f;
@@ -13,11 +14,23 @@ public class MonsterBrain : MonoBehaviour {
     public LayerMask sightBlockers = 1 << 0;
 
     NavMeshAgent agent;
+    Animator character;
+    static readonly int Walk = Animator.StringToHash("Base Layer.Walk");
+    static readonly int Run = Animator.StringToHash("Base Layer.Run");
     NavMeshPath wanderPath;
     float wanderRetry, footstep;
 
-    void Awake() { agent = GetComponent<NavMeshAgent>(); wanderPath = new NavMeshPath(); }
-    void Start() { BeginWandering(); }
+    void Awake() {
+        agent = GetComponent<NavMeshAgent>();
+        wanderPath = new NavMeshPath();
+        character = GetComponentInChildren<Animator>(true);
+        if (character) character.applyRootMotion = false;
+    }
+    void Start() {
+        var player = GameSession.Current.player;
+        agent.speed = (player.walkSpeed + player.runSpeed) * .5f;
+        BeginWandering();
+    }
 
     public bool ClearSight(Vector3 target) {
         Vector3 eye = transform.position + Vector3.up * 1.45f;
@@ -26,7 +39,7 @@ public class MonsterBrain : MonoBehaviour {
 
     public bool SeesPlayer() {
         var game = GameSession.Current;
-        if (game == null || game.player == null) return false;
+        if (game == null || game.player == null || game.IsHidden) return false;
         Vector3 direction = game.player.transform.position - transform.position;
         if (direction.sqrMagnitude > sightRange * sightRange) return false;
         // Horizontal cone: looking up/down at the player's camera must not shrink the cone.
@@ -37,10 +50,15 @@ public class MonsterBrain : MonoBehaviour {
 
     void BeginWandering() {
         State = Mode.Wander;
-        agent.speed = 2f;
+        PlayMovement(Walk);
         if (!agent.isOnNavMesh) return;
         agent.ResetPath(); // Discard the player's last location immediately.
         PickWanderDestination();
+    }
+
+    void PlayMovement(int state) {
+        if (character && character.runtimeAnimatorController && character.HasState(0, state))
+            character.Play(state, 0, 0f);
     }
 
     void PickWanderDestination() {
@@ -65,15 +83,20 @@ public class MonsterBrain : MonoBehaviour {
         if (agent.isStopped) return;
 
         Vector3 target = game.player.transform.position;
-        if (Vector3.Distance(transform.position, target) < 1.2f
+        if (!game.IsHidden && Vector3.Distance(transform.position, target) < 1.2f
             && ClearSight(game.player.view.transform.position)) {
-            game.Finish(false);
+            State = Mode.Capture;
+            agent.ResetPath();
+            agent.isStopped = true;
+            game.Caught(character);
             return;
         }
 
         if (SeesPlayer()) {
-            State = Mode.Chase;
-            agent.speed = 4f;
+            if (State != Mode.Chase) {
+                State = Mode.Chase;
+                PlayMovement(Run);
+            }
             agent.SetDestination(target);
         } else if (State == Mode.Chase) {
             BeginWandering();

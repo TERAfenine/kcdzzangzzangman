@@ -27,6 +27,10 @@ public class PlayerMotor : MonoBehaviour {
         transform.Rotate(0, delta.x, 0);
         pitch = Mathf.Clamp(pitch - delta.y, -80, 80);
         view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        if (GameSession.Current.IsHidden) {
+            TickStamina(false, false, Time.deltaTime);
+            return;
+        }
         Vector2 input = new Vector2((k.dKey.isPressed ? 1 : 0)-(k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0)-(k.sKey.isPressed ? 1 : 0));
         input = Vector2.ClampMagnitude(input, 1);
         TickStamina(k.leftShiftKey.isPressed, input.sqrMagnitude > .01f, Time.deltaTime);
@@ -64,6 +68,12 @@ public class PlayerMotor : MonoBehaviour {
             if (fullBarWait <= 0) StaminaBarVisible = false;
         }
     }
+    internal void FaceHidingExit(Vector3 direction) {
+        transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, Vector3.up));
+        pitch = 0f;
+        view.transform.localRotation = Quaternion.identity;
+    }
+
     public void Teleport(Vector3 p) { controller.enabled = false; transform.position = p; controller.enabled = true; fall = 0; }
 }
 public static class SoundBank {
