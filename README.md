@@ -1,18 +1,17 @@
-# 숲속 청소 / Forest Cleanup
+# 하수도 청소 / Forest Cleanup
 
-Unity 6000.0.50f1 · URP · Windows x64
+Unity 6000.6.7f1 · URP · Windows x64
 
 ## 실행
 - `Assets/Scenes/ForestCleanup.unity`를 열고 Play.
 - 씬이 없다면 메뉴 `Forest Cleanup > Create or refresh game scene` 실행.
 - Windows 빌드: `Builds/Windows/ForestCleanup.exe`.
 - WASD 이동 / 마우스 시점 / Shift 달리기 / E 줍기 / Esc 일시정지.
-- 쓰레기 10개를 수거하고 남쪽의 녹색 EXIT 차단기 앞으로 돌아오면 승리.
-- 첫 수집 10초 뒤 괴물이 등장. 오두막도 안전하지 않음.
+- 쓰레기 10개를 수거하고 하수도의 녹색 EXIT 표지 앞으로 가면 승리.
+- 첫 수집 10초 뒤 시야 밖의 통로에서 괴물이 등장합니다.
 
 ## 구성과 조정
-맵은 ForestWorld.Awake에서 고정 시드로 생성됩니다. 편집 모드에서 비어 보이는 것은 정상입니다.
-ForestWorld의 TrashPositions가 10개 수집 위치이며 Cabin, 나무 배치, 조명도 이 파일에서 조정합니다.
+씬에 배치된 Sewer Map이 하수도 모델입니다. 시작점, 출구, 수집물과 괴물의 등장 위치는 SewerLayout에 정의되어 있습니다.
 PlayerMotor: 걷기 3, 달리기 5, 마우스 감도 0.09.
 스태미나: 최대 6초 달리기, 달리기를 멈춘 뒤 2초 후 회복 시작, 빈 상태에서 4초 동안 완전 회복, 완충 후 1.5초 뒤 바 숨김.
 Shift를 누르면 화면 하단에 바가 나타나며, 이동하며 달릴 때만 소모됩니다. 완전히 소진되면 걷기로 전환되며, 회복 후 Shift를 놓았다 다시 눌러 달릴 수 있습니다.
@@ -26,12 +25,10 @@ GameSession: 수집 수, 지연 스폰, 승패, 일시정지, 한국어 HUD.
 3. ForestCleanup 씬의 Forest Cleanup 오브젝트에서 Monster Visual Prefab에 지정합니다.
 4. 모델에는 이동 스크립트/Collider/NavMeshAgent를 넣지 않습니다. Animator의 Apply Root Motion은 끕니다.
 5. 외형만 Visual 자식으로 생성되므로 모델 없이도 게임은 동작합니다.
-주의: Create or refresh game scene 메뉴는 씬을 재생성하며 모델 연결을 초기화합니다.
+게임 씬을 새로 구성할 때에도 기존 괴물 모델 연결을 유지합니다.
 
 ## 에셋
-현재 배경은 직접 생성한 기본 도형과 7면 나무 메시입니다. 외부 모델은 포함하지 않았습니다.
-Kenney Nature Kit 다운로드가 네트워크 오류로 완료되지 않아 로컬 생성 배경으로 대체했습니다.
-후보: https://kenney.nl/assets/nature-kit (제작자 페이지에 CC0 명시).
+배경은 프로젝트 루트의 Sewer_Map.blend에서 가져왔습니다. 원본의 면 조명 53개는 위치와 색을 가져와 Unity 실시간 점 조명으로 구성했습니다. Unity는 Assets/Resources/Sewer/SewerMap.fbx를 사용합니다.
 소리는 코드로 합성한 발걸음/수집/종료 효과음이며 외부 음원은 없습니다.
 
 ## 빌드 및 자동 검증
