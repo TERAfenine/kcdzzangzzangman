@@ -6,10 +6,13 @@ namespace ForestCleanup {
 internal static class HidingSpotLayout {
     // Yaw points toward the hidden side. Both approaches are on the same dry walkway.
     static readonly (Vector3 center, float yaw)[] Piles = {
-        (new Vector3(11f, 0, -4f), 0f),       // Central canal
-        (new Vector3(-17f, 0, 9f), 180f),     // Western chamber
-        (new Vector3(-7f, 0, -20f), 270f),    // South gallery
-        (new Vector3(23.5f, 0, 5f), 0f)       // Eastern service gallery
+        (new Vector3(2.25f, 0, -4f), 0f),
+        (new Vector3(-18.5f, 0, 8f), 0f),
+        (new Vector3(-7f, 0, -20f), 90f),
+        (new Vector3(13.75f, 0, 4f), 0f),
+        (new Vector3(-20f, 0, 15f), 0f),
+        (new Vector3(-3.75f, 0, -10f), 0f),
+        (new Vector3(2f, 0, -19f), 90f)
     };
 
     internal static HidingSpot[] Create(Transform parent) {
@@ -25,6 +28,7 @@ internal static class HidingSpotLayout {
             root.position = center;
             var visual = UnityEngine.Object.Instantiate(source, root, false);
             visual.name = source.name;
+            visual.transform.localScale = Vector3.Scale(visual.transform.localScale, new Vector3(.42f, .84f, .42f));
             var meshes = visual.GetComponentsInChildren<MeshRenderer>();
             if (meshes.Length == 0) throw new InvalidOperationException("Hiding pile has no visible geometry.");
             var bounds = meshes[0].bounds;

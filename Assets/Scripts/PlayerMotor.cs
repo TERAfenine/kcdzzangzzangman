@@ -22,15 +22,12 @@ public class PlayerMotor : MonoBehaviour {
     void Update() {
         if (!GameSession.Current.Playing || GameSession.Current.Paused) return;
         var k = Keyboard.current; var m = Mouse.current;
-        if (k == null || m == null) return;
-        Vector2 delta = m.delta.ReadValue() * sensitivity;
-        transform.Rotate(0, delta.x, 0);
-        pitch = Mathf.Clamp(pitch - delta.y, -80, 80);
-        view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+        if (m != null) Look(m.delta.ReadValue() * sensitivity);
         if (GameSession.Current.IsHidden) {
             TickStamina(false, false, Time.deltaTime);
             return;
         }
+        if (k == null) return;
         Vector2 input = new Vector2((k.dKey.isPressed ? 1 : 0)-(k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0)-(k.sKey.isPressed ? 1 : 0));
         input = Vector2.ClampMagnitude(input, 1);
         TickStamina(k.leftShiftKey.isPressed, input.sqrMagnitude > .01f, Time.deltaTime);
@@ -39,6 +36,12 @@ public class PlayerMotor : MonoBehaviour {
         controller.Move(((transform.right * input.x + transform.forward * input.y)*speed + Vector3.up*fall)*Time.deltaTime);
         if (input.sqrMagnitude > .1f && controller.isGrounded) { step -= Time.deltaTime; if(step <= 0) { SoundBank.Play(transform.position, 100, .06f, .09f); step = IsSprinting ? .32f : .5f; } }
     }
+    internal void Look(Vector2 delta) {
+        transform.Rotate(0, delta.x, 0);
+        pitch = Mathf.Clamp(pitch - delta.y, -80, 80);
+        view.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+    }
+
     internal void TickStamina(bool sprintHeld, bool moving, float deltaTime) {
         if (!GameSession.Current.Playing || GameSession.Current.Paused) return;
         if (!sprintHeld) exhausted = false;

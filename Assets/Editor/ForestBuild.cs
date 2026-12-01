@@ -25,7 +25,8 @@ public static class ForestBuild {
 
     // The source uses area lights. Recreate their local colour and reach with realtime URP lights.
     static void AttachLighting(Transform parent) {
-        if (parent.Find("Sewer lighting")) return;
+        var previous = parent.Find("Sewer lighting");
+        if (previous) UnityEngine.Object.DestroyImmediate(previous.gameObject);
         var file = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Editor/SewerLighting.json");
         if (!file) throw new InvalidOperationException("Missing sewer lighting data.");
         var rig = new GameObject("Sewer lighting").transform;
@@ -100,7 +101,7 @@ public static class ForestBuild {
                 Debug.Log(child.name + " at " + child.position.ToString("F3"));
         var ladder = Array.Find(world.sewerMap.GetComponentsInChildren<MeshRenderer>(),
             renderer => renderer.name.Contains("벽 사다리"));
-        if (!ladder || Vector3.Distance(ladder.bounds.center, new Vector3(32.1f, 2.15f, 3.81f)) > 1f)
+        if (!ladder || Vector3.Distance(ladder.bounds.center, new Vector3(20.3f, 2.15f, 3.81f)) > 1f)
             throw new InvalidOperationException("Unexpected sewer model origin or scale. Ladder at " +
                 (ladder ? ladder.bounds.center.ToString("F2") : "missing"));
         BakeNavigation(world.sewerMap);

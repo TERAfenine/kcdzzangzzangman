@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Rendering.Universal;
 
 namespace ForestCleanup {
 public class ForestWorld : MonoBehaviour {
@@ -102,12 +103,19 @@ public class ForestWorld : MonoBehaviour {
         game.player.view = view;
         var flashlight = cameraObject.AddComponent<Light>();
         flashlight.type = LightType.Spot;
-        flashlight.range = 23;
-        flashlight.spotAngle = 74;
-        flashlight.innerSpotAngle = 38;
-        flashlight.intensity = 9;
+        flashlight.range = 34;
+        flashlight.spotAngle = 86;
+        flashlight.innerSpotAngle = 46;
+        flashlight.intensity = 17;
         flashlight.color = new Color(.93f, .95f, 1);
         flashlight.shadows = LightShadows.Soft;
+        // The shaft is long, but the strands and fingers casting shadows are millimetres apart.
+        var shadowSettings = flashlight.GetUniversalAdditionalLightData();
+        shadowSettings.usePipelineSettings = false;
+        shadowSettings.additionalLightsShadowResolutionTier = UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierCustom;
+        flashlight.shadowCustomResolution = 2048;
+        flashlight.shadowBias = .04f;
+        flashlight.shadowNormalBias = .035f;
         game.interaction = player.AddComponent<Interaction>();
         game.interaction.view = view;
     }
@@ -143,15 +151,15 @@ public class ForestWorld : MonoBehaviour {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogDensity = .017f;
-        RenderSettings.fogColor = new Color(.038f, .051f, .06f);
+        RenderSettings.fogColor = new Color(.022f, .03f, .038f);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(.22f, .25f, .27f);
-        RenderSettings.reflectionIntensity = .65f;
+        RenderSettings.ambientLight = new Color(.12f, .14f, .16f);
+        RenderSettings.reflectionIntensity = .18f;
         var sewerLights = transform.Find("Sewer lighting");
         if (sewerLights) {
             foreach (var lamp in sewerLights.GetComponentsInChildren<Light>()) {
-                lamp.intensity *= .7f;
-                lamp.range *= .95f;
+                lamp.intensity *= .20f;
+                lamp.range *= .68f;
             }
         }
         Vector3 signPosition = SewerLayout.Exit + Vector3.up * 1.85f;

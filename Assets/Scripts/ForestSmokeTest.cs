@@ -61,10 +61,10 @@ public class ForestSmokeTest : MonoBehaviour {
         int repeated = 0, tested = 0;
         for (int y = image.height / 6 + 1; y < image.height * 5 / 6; y++) {
             bool same = true;
-            for (int x = image.width / 6; x < image.width * 5 / 6; x += 5) {
+            for (int x = image.width / 6; x < image.width * 5 / 6; x++) {
                 var a = colors[y * image.width + x];
                 var b = colors[(y - 1) * image.width + x];
-                if (Mathf.Abs(a.r - b.r) > 2 || Mathf.Abs(a.g - b.g) > 2 || Mathf.Abs(a.b - b.b) > 2) {
+                if (a.r != b.r || a.g != b.g || a.b != b.b) {
                     same = false;
                     break;
                 }
@@ -252,13 +252,13 @@ public class ForestSmokeTest : MonoBehaviour {
                 Color32 pixel = pixels[y * width + x];
                 int level = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b));
                 // Sample away from the centred exit/countdown text on the lower bar.
-                if ((y < height * .06f || y > height * .94f) && (x < width / 4 || x > width * 3 / 4))
+                if ((y < height * .14f || y > height * .86f) && (x < width / 4 || x > width * 3 / 4))
                     barsBlack &= level <= 4;
                 if (y > height * .15f && y < height * .85f && level > 12) sceneVisible = true;
             }
         }
         int hintPixels = 0;
-        for (int y = 0; y < height * .07f; y++) {
+        for (int y = 0; y < height * .15f; y++) {
             for (int x = width / 4; x < width * 3 / 4; x++) {
                 Color32 pixel = pixels[y * width + x];
                 if (pixel.r > 150 && pixel.g > 150 && pixel.b > 150) hintPixels++;
@@ -273,7 +273,7 @@ public class ForestSmokeTest : MonoBehaviour {
 
     IEnumerator CheckHiding(GameSession game) {
         var spots = Object.FindObjectsByType<HidingSpot>(FindObjectsSortMode.None);
-        Check(spots.Length >= 2, "Multiple TrashDummy hiding spots are available");
+        Check(spots.Length >= 7, "Multiple TrashDummy hiding spots are available");
         var player = game.player;
         var camera = player.view;
         var controller = player.GetComponent<CharacterController>();
@@ -310,6 +310,12 @@ public class ForestSmokeTest : MonoBehaviour {
             "First-person viewpoint moves behind the selected pile");
         Check(!CameraIncludes(camera, active) && CameraIncludes(camera, adjacent)
             && pile.enabled, "Hidden camera omits only its own pile while the collider remains solid");
+        var beforeLook = camera.transform.rotation;
+        player.Look(new Vector2(31f, 18f));
+        Check(Quaternion.Angle(camera.transform.rotation, beforeLook) > 30f
+            && Vector3.Distance(player.transform.position, active.HiddenPosition) < .08f,
+            "Hidden player can turn and look up without leaving cover");
+        player.Look(new Vector2(-31f, -18f));
         if (!Application.isBatchMode) {
             yield return new WaitForEndOfFrame();
             CaptureHiddenScreen(camera);
@@ -345,15 +351,45 @@ public class ForestSmokeTest : MonoBehaviour {
         Check(game.IsHidden && Mathf.Abs(game.HideTimeRemaining - 8f) < .01f,
             "Re-entering starts a fresh eight-second timer");
         double lastAlive = enteredAt;
-        while (game.Playing && Time.timeAsDouble - enteredAt < 9.0) {
+        while (game.IsHidden && Time.timeAsDouble - enteredAt < 9.0) {
             lastAlive = Time.timeAsDouble;
             yield return null;
         }
         double elapsed = Time.timeAsDouble - enteredAt;
         Check(elapsed >= 8.0 - .002 && lastAlive - enteredAt <= 8.0 + .002
-            && !game.Playing && !game.Won && !game.ShowingJumpscare && !game.IsHidden,
-            "Eight active seconds in hiding triggers defeat on the deadline frame");
+            && game.Playing && !game.Won && !game.ShowingJumpscare && !game.IsHidden,
+            "Eight active seconds in hiding returns the living player on the deadline frame");
         Check(CameraIncludes(camera, active), "Timeout restores the occupied pile's visibility");
+    }
+
+    IEnumerator PhotographPatrol(GameSession game) {
+        var monster = game.monster;
+        var agent = monster.GetComponent<NavMeshAgent>();
+        var animator = monster.visualRoot.GetComponentInChildren<Animator>(true);
+        game.player.Teleport(SewerLayout.MonsterSpawns[1]);
+        monster.transform.position = SewerLayout.Start;
+        monster.gameObject.SetActive(true);
+        var camera = game.player.view;
+        float limit = Time.time + 12f;
+        while (Time.time < limit) {
+            yield return new WaitForSeconds(.18f);
+            if (monster.State != MonsterBrain.Mode.Wander || agent.velocity.sqrMagnitude < 2f
+                || !HasAnimation(animator, "Walk")) continue;
+            Vector3 subject = monster.transform.position + Vector3.up * 1.15f;
+            for (int angle = 50; angle < 410; angle += 30) {
+                Vector3 side = Quaternion.Euler(0f, angle, 0f) * monster.transform.forward;
+                Vector3 position = subject + side * 2.8f + Vector3.up * .43f;
+                if (Physics.CheckSphere(position, .15f, 1) || Physics.Linecast(position, subject, 1)
+                    || Physics.Linecast(position, subject - Vector3.up * .8f, 1)) continue;
+                var original = new Pose(camera.transform.position, camera.transform.rotation);
+                camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(subject - position));
+                Capture(camera, "ChangdaePatrol.png");
+                camera.transform.SetPositionAndRotation(original.position, original.rotation);
+                Debug.Log("Captured the moving monster in Wander playing Walk");
+                yield break;
+            }
+        }
+        Check(false, "Could not photograph a visible walking monster");
     }
 
     IEnumerator Run() {
@@ -368,6 +404,10 @@ public class ForestSmokeTest : MonoBehaviour {
         CheckLitterModels(items);
         Check(!g.IsHidden, "Fresh session clears hiding");
         if (phase == 3) {
+            if (!Application.isBatchMode && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-patrolPhoto") >= 0) {
+                var patrol = PhotographPatrol(g);
+                while (patrol.MoveNext()) yield return patrol.Current;
+            }
             Debug.Log("FOREST_SMOKE_PASS");
             Application.Quit(0);
             yield break;
@@ -432,20 +472,24 @@ public class ForestSmokeTest : MonoBehaviour {
             brain.gameObject.SetActive(true);
             yield return new WaitForSeconds(.1f);
             Check(brain.SeesPlayer() && brain.State == MonsterBrain.Mode.Chase, "Visible player triggers chase");
-            Check(Mathf.Approximately(agent.speed, expectedMonsterSpeed), "Chase speed is midway between player walk and run");
-            Check(HasAnimation(animator, "Run"), "Chasing monster plays the imported Run clip");
+            Check(Mathf.Approximately(agent.speed, g.player.runSpeed), "Chase matches sprint speed");
+            Check(HasAnimation(animator, "RunFast"), "Chasing monster plays the imported RunFast clip");
 
             brain.transform.rotation = Quaternion.LookRotation(-forward);
+            yield return new WaitForSeconds(.1f);
+            Check(brain.SeesPlayer() && brain.State == MonsterBrain.Mode.Chase, "Rear detection keeps chase active");
+            g.player.Teleport(FarthestFloor(anchors, near));
             yield return new WaitForSeconds(.1f);
             Check(!brain.SeesPlayer() && brain.State == MonsterBrain.Mode.Wander, "Losing sight ends chase");
             Check(Mathf.Approximately(agent.speed, expectedMonsterSpeed), "Wandering keeps the same midpoint speed");
             Check(HasAnimation(animator, "Walk"), "Wandering monster plays the imported Walk clip");
+            g.player.Teleport(far);
             agent.Warp(near);
             brain.transform.rotation = Quaternion.LookRotation(forward);
             yield return new WaitForSeconds(.1f);
             Check(brain.State == MonsterBrain.Mode.Chase, "Rediscovered player resumes chase");
-            Check(Mathf.Approximately(agent.speed, expectedMonsterSpeed), "Reacquiring the player keeps the same midpoint speed");
-            Check(HasAnimation(animator, "Run"), "Reacquiring the player switches back to Run");
+            Check(Mathf.Approximately(agent.speed, g.player.runSpeed), "Reacquisition restores sprint speed");
+            Check(HasAnimation(animator, "RunFast"), "Reacquiring the player switches back to RunFast");
 
             Vector3 distant = FarthestFloor(anchors, near);
             Check(Vector3.Distance(distant, near) > brain.sightRange + 1f, "Map has space to escape the monster");

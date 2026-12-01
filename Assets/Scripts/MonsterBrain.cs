@@ -9,14 +9,14 @@ public class MonsterBrain : MonoBehaviour {
     public Mode State { get; private set; }
     public Transform visualRoot;
     [Min(0.1f)] public float sightRange = 12f;
-    [Range(1f, 360f)] public float fieldOfView = 120f;
+    [Range(1f, 360f)] public float fieldOfView = 360f;
     [Min(1f)] public float wanderRadius = 14f;
     public LayerMask sightBlockers = 1 << 0;
 
     NavMeshAgent agent;
     Animator character;
     static readonly int Walk = Animator.StringToHash("Base Layer.Walk");
-    static readonly int Run = Animator.StringToHash("Base Layer.Run");
+    static readonly int RunFast = Animator.StringToHash("Base Layer.RunFast");
     NavMeshPath wanderPath;
     float wanderRetry, footstep;
 
@@ -27,8 +27,6 @@ public class MonsterBrain : MonoBehaviour {
         if (character) character.applyRootMotion = false;
     }
     void Start() {
-        var player = GameSession.Current.player;
-        agent.speed = (player.walkSpeed + player.runSpeed) * .5f;
         BeginWandering();
     }
 
@@ -49,6 +47,8 @@ public class MonsterBrain : MonoBehaviour {
     }
 
     void BeginWandering() {
+        var player = GameSession.Current.player;
+        agent.speed = (player.walkSpeed + player.runSpeed) * .5f;
         State = Mode.Wander;
         PlayMovement(Walk);
         if (!agent.isOnNavMesh) return;
@@ -95,7 +95,8 @@ public class MonsterBrain : MonoBehaviour {
         if (SeesPlayer()) {
             if (State != Mode.Chase) {
                 State = Mode.Chase;
-                PlayMovement(Run);
+                agent.speed = game.player.runSpeed;
+                PlayMovement(RunFast);
             }
             agent.SetDestination(target);
         } else if (State == Mode.Chase) {

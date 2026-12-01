@@ -15,7 +15,6 @@ public class GameSession : MonoBehaviour {
     HidingSpot hiddenSpot;
     Vector3 returnPosition;
     double hideDeadline;
-    bool hideTimedOut;
     Canvas hidingHud;
     Text hidingCountdown;
     public bool IsHidden => hiddenSpot != null;
@@ -60,7 +59,7 @@ public class GameSession : MonoBehaviour {
         if(Playing && Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) SetPause(!Paused);
         if(!Playing || Paused || player==null) return;
         if (IsHidden) {
-            if (Time.timeAsDouble >= hideDeadline) LoseToHideTimeout();
+            if (Time.timeAsDouble >= hideDeadline) RestoreFromHiding();
             else UpdateHidingCountdown();
             return;
         }
@@ -83,8 +82,7 @@ public class GameSession : MonoBehaviour {
     }
 
     internal void LeaveHiding() {
-        if (Time.timeAsDouble >= hideDeadline) LoseToHideTimeout();
-        else RestoreFromHiding();
+        RestoreFromHiding();
     }
 
     void RestoreFromHiding() {
@@ -94,10 +92,6 @@ public class GameSession : MonoBehaviour {
         player.Teleport(returnPosition);
     }
 
-    void LoseToHideTimeout() {
-        hideTimedOut = true;
-        Finish(false);
-    }
 
     void CreateHidingHud() {
         var displayCamera = player.view.GetComponent<RetroCameraView>().OutputCamera;
@@ -112,8 +106,8 @@ public class GameSession : MonoBehaviour {
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280, 720);
         scaler.matchWidthOrHeight = .5f;
-        CreateHidingBand("Upper band", .93f, 1f);
-        var lower = CreateHidingBand("Lower band", 0f, .07f);
+        CreateHidingBand("Upper band", .85f, 1f);
+        var lower = CreateHidingBand("Lower band", 0f, .15f);
         var label = new GameObject("Exit and countdown", typeof(RectTransform), typeof(Text));
         label.layer = RetroCameraView.UiLayer;
         var rect = (RectTransform)label.transform;
@@ -229,8 +223,8 @@ public class GameSession : MonoBehaviour {
             if(Time.time<noticeUntil) GUI.Label(new Rect(w/2-300,145,600,75),notice,text);
         } else {
             GUI.color=new Color(0,0,0,.88f);GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
-            GUI.Label(new Rect(w/2-230,h/2-140,700,70),Paused?"잠시 멈춤":Won?"하수도를 벗어났습니다":hideTimedOut?"너무 오래 숨었습니다":"붙잡혔습니다",title);
-            GUI.Label(new Rect(w/2-230,h/2-55,550,70),Paused?"계속하려면 버튼을 누르세요.":Won?"오늘 밤의 청소는 끝났습니다.":hideTimedOut?$"{HideLimit:0}초가 지나기 전에 은신처에서 나오세요.":"발소리에 귀를 기울이고, 시야를 끊으세요.",text);
+            GUI.Label(new Rect(w/2-230,h/2-140,700,70),Paused?"잠시 멈춤":Won?"하수도를 벗어났습니다":"붙잡혔습니다",title);
+            GUI.Label(new Rect(w/2-230,h/2-55,550,70),Paused?"계속하려면 버튼을 누르세요.":Won?"오늘 밤의 청소는 끝났습니다.":"발소리에 귀를 기울이고, 시야를 끊으세요.",text);
             if(GUI.Button(new Rect(w/2-150,h/2+40,300,55),Paused?"계속하기":"다시 시작",button)) { if(Paused)SetPause(false);else Restart(); }
             if(GUI.Button(new Rect(w/2-150,h/2+110,300,50),"종료",button)) Application.Quit();
         }
