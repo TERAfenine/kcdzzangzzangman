@@ -52,9 +52,9 @@ public class PlayerMotor : MonoBehaviour {
         IsSprinting = sprintHeld && moving && !exhausted && Stamina > 0;
         if (IsSprinting) {
             Stamina = Mathf.Max(0, Stamina - deltaTime / Mathf.Max(.1f, sprintDuration));
-            recoveryWait = staminaRecoveryDelay;
             fullBarWait = staminaBarHideDelay;
             if (Stamina <= 0) {
+                recoveryWait = staminaRecoveryDelay;
                 // Require a new Shift press after exhaustion to avoid alternating run/walk frames.
                 exhausted = true;
                 IsSprinting = false;

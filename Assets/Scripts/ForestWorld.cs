@@ -18,9 +18,9 @@ public class ForestWorld : MonoBehaviour {
         var game = gameObject.AddComponent<GameSession>();
         game.exit = SewerLayout.Exit;
         game.monsterSpawnPoints = SewerLayout.MonsterSpawns;
-        CreatePickups();
         game.hidingSpots = HidingSpotLayout.Create(transform);
         CreatePlayer(game);
+        game.interaction.pickups = CreatePickups();
         CreateMonster(game);
         LightLevel();
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-forestSmoke") >= 0)
@@ -33,7 +33,7 @@ public class ForestWorld : MonoBehaviour {
         return material;
     }
 
-    void CreatePickups() {
+    Pickup[] CreatePickups() {
         var models = Array.FindAll(Resources.LoadAll<GameObject>("Trash"),
             model => model.transform.parent == null);
         if (models.Length == 0) throw new InvalidOperationException("No trash models found in Resources/Trash.");
@@ -46,6 +46,9 @@ public class ForestWorld : MonoBehaviour {
 
         var parent = new GameObject("Litter").transform;
         parent.SetParent(transform, false);
+        var glow = new Material(Resources.Load<Shader>("PickupGlow"));
+        materials.Add(glow);
+        var pickups = new Pickup[placements.Length];
         for (int i = 0; i < placements.Length; i++) {
             var item = new GameObject("Trash " + (i + 1));
             item.transform.SetPositionAndRotation(SewerLayout.Litter[i], Quaternion.identity);
@@ -64,9 +67,36 @@ public class ForestWorld : MonoBehaviour {
             var box = item.AddComponent<BoxCollider>();
             box.size = new Vector3(bounds.size.x + .05f, Mathf.Max(.09f, bounds.size.y), bounds.size.z + .05f);
             box.center = Vector3.up * (box.size.y * .5f);
+            var pool = AddPickupGlow(renderers, box, glow);
             item.transform.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0f, 360f), 0);
-            item.AddComponent<Pickup>();
+            pickups[i] = item.AddComponent<Pickup>();
+            pickups[i].Configure(box, pool);
         }
+        return pickups;
+    }
+
+    static Light AddPickupGlow(MeshRenderer[] renderers, BoxCollider box, Material glow) {
+        // Draw over the original meshes so shared materials on hiding piles stay dark.
+        foreach (var source in renderers) {
+            var mesh = source.GetComponent<MeshFilter>().sharedMesh;
+            var overlay = new GameObject("Pickup rim");
+            overlay.transform.SetParent(source.transform, false);
+            overlay.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var rim = overlay.AddComponent<MeshRenderer>();
+            rim.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var slots = new Material[mesh.subMeshCount];
+            Array.Fill(slots, glow);
+            rim.sharedMaterials = slots;
+        }
+
+        var pool = new GameObject("Pickup light").AddComponent<Light>();
+        pool.transform.SetParent(renderers[0].transform, false);
+        pool.type = LightType.Point;
+        pool.color = new Color(1f, .87f, .64f);
+        pool.range = Mathf.Clamp(box.size.magnitude * .85f, .62f, 1.3f);
+        pool.transform.position = box.transform.position + Vector3.up * (pool.range * .35f);
+        pool.intensity = .19f * pool.range * pool.range;
+        return pool;
     }
 
     static void Shuffle(GameObject[] models) {

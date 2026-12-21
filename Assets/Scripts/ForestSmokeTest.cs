@@ -86,13 +86,13 @@ public class ForestSmokeTest : MonoBehaviour {
         player.TickStamina(false, false, 20f);
         Check(Mathf.Abs(player.Stamina - .5f) < .001f, "Pause freezes stamina recovery");
         game.SetPause(false);
-        player.TickStamina(false, true, player.staminaRecoveryDelay / 2);
-        Check(Mathf.Abs(player.Stamina - .5f) < .001f && !player.IsSprinting, "Walking waits before recovery");
-        player.TickStamina(false, true, player.staminaRecoveryDelay / 2 + player.staminaRecoveryDuration / 4);
-        Check(Mathf.Abs(player.Stamina - .75f) < .001f && player.StaminaBarVisible, "Walking restores stamina after delay");
+        player.TickStamina(false, true, player.staminaRecoveryDuration / 4);
+        Check(Mathf.Abs(player.Stamina - .75f) < .001f && !player.IsSprinting, "Walking immediately restores partial stamina");
         player.TickStamina(true, true, player.sprintDuration);
         Check(player.Stamina == 0 && !player.IsSprinting, "Exhaustion stops sprinting");
-        player.TickStamina(true, true, player.staminaRecoveryDelay + player.staminaRecoveryDuration / 2);
+        player.TickStamina(true, true, player.staminaRecoveryDelay);
+        Check(player.Stamina == 0, "Only exhaustion delays stamina recovery");
+        player.TickStamina(true, true, player.staminaRecoveryDuration / 2);
         Check(Mathf.Abs(player.Stamina - .5f) < .001f && !player.IsSprinting, "Holding Shift after exhaustion recovers without sprint flicker");
         player.TickStamina(false, true, .01f);
         player.TickStamina(true, true, .1f);
@@ -167,6 +167,8 @@ public class ForestSmokeTest : MonoBehaviour {
                 renderedMesh = true;
             }
             Check(renderedMesh, model.name + " has a visible mesh");
+            var glow = pickup.GetComponentInChildren<Light>();
+            Check(glow && glow.enabled && glow.intensity > 0f, model.name + " has a pickup glow");
             var box = pickup.GetComponent<BoxCollider>();
             Check(box != null && box.enabled && !box.isTrigger, pickup.name + " accepts the normal pickup ray");
         }
@@ -544,13 +546,43 @@ public class ForestSmokeTest : MonoBehaviour {
         if (!Application.isBatchMode) {
             yield return new WaitForSeconds(.25f);
             Capture(g.player.view, "SewerRetro480.png");
+            var torch = g.player.view.GetComponent<Light>();
+            torch.enabled = false;
+            view.LookAt(SewerLayout.Litter[0] + Vector3.up * .56f);
+            Capture(g.player.view, "PickupGlow.png");
+            torch.enabled = true;
+            view.localRotation = initialRotation;
         }
         g.player.Teleport(anchors[1]);
         yield return null;
         Check(g.Playing, "Exit remains locked before collection");
+        var small = System.Array.Find(items, item => item.transform.GetChild(0).name == "Can_Red");
+        var can = small.GetComponent<BoxCollider>();
+        float glowRange = small.GetComponentInChildren<Light>().range;
+        Check(TryGetPickupApproach(small, small.transform.position, anchors[0], eyeHeight, path,
+            out var approach, out _), "Can has a reachable glow");
+        g.player.Teleport(approach);
+        var sideways = Vector3.Cross(Vector3.up, small.transform.position - approach).normalized;
+        view.LookAt(small.transform.position + sideways * glowRange * 1.1f);
+        yield return null;
+        Check(g.interaction.Target != small, "Aiming beyond the glow misses the can");
+        view.LookAt(small.transform.position + sideways * glowRange * .85f);
+        yield return null;
+        Check(!can.Raycast(new Ray(view.position, view.forward), out _, Pickup.Reach)
+            && g.interaction.Target == small, "Aiming at the glow selects a missed can");
+        var barrier = new GameObject("Pickup visibility test").AddComponent<BoxCollider>();
+        barrier.transform.position = Vector3.Lerp(view.position, can.bounds.center, .6f);
+        barrier.size = Vector3.one * .25f;
+        Physics.SyncTransforms();
+        g.interaction.Interact();
+        Check(!small.Collected && g.interaction.Target != small, "Cover blocks collection through the glow");
+        barrier.gameObject.SetActive(false);
+        Destroy(barrier.gameObject);
+        g.interaction.Interact();
+        Check(small.Collected && g.Collected == 1, "Interacting at the edge of the glow collects the can");
+        small.Collect();
         g.player.Teleport(start);
-        items[0].Collect();
-        items[0].Collect();
+        view.localRotation = initialRotation;
         Check(g.Collected == 1, "Duplicate collection ignored");
         Check(!g.monster.gameObject.activeSelf, "Spawn is delayed");
         yield return new WaitForSeconds(11);
@@ -561,7 +593,7 @@ public class ForestSmokeTest : MonoBehaviour {
             "Naturally spawned monster uses the configured player's midpoint speed");
         ReachableFloor(g.monster.transform.position, anchors[0], path, "Monster spawn");
         g.monster.gameObject.SetActive(false);
-        for (int i = 1; i < items.Length; i++) items[i].Collect();
+        foreach (var item in items) item.Collect();
         Check(g.Collected == GameSession.Total, "All pickups counted");
         g.player.Teleport(anchors[1]);
         yield return null;
