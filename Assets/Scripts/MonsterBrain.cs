@@ -18,7 +18,8 @@ public class MonsterBrain : MonoBehaviour {
     static readonly int Walk = Animator.StringToHash("Base Layer.Walk");
     static readonly int RunFast = Animator.StringToHash("Base Layer.RunFast");
     NavMeshPath wanderPath;
-    float wanderRetry, footstep;
+    float wanderRetry;
+    public bool Moving => agent.velocity.sqrMagnitude > .2f;
 
     void Awake() {
         agent = GetComponent<NavMeshAgent>();
@@ -110,11 +111,6 @@ public class MonsterBrain : MonoBehaviour {
             }
         }
 
-        footstep -= Time.deltaTime;
-        if (agent.velocity.sqrMagnitude > .2f && footstep <= 0f) {
-            SoundBank.Play(transform.position, 65, .65f, .18f);
-            footstep = State == Mode.Chase ? .35f : .65f;
-        }
     }
 }
 }

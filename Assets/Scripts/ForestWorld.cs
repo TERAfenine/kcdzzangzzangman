@@ -10,6 +10,7 @@ public class ForestWorld : MonoBehaviour {
     public Material baseMaterial;
     public GameObject monsterVisualPrefab;
     public GameObject sewerMap;
+    [SerializeField] GameAudio sounds = new GameAudio();
     readonly List<Material> materials = new List<Material>();
 
     void Awake() {
@@ -22,6 +23,8 @@ public class ForestWorld : MonoBehaviour {
         CreatePlayer(game);
         game.interaction.pickups = CreatePickups();
         CreateMonster(game);
+        game.sounds = sounds;
+        sounds.Initialize(game);
         LightLevel();
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-forestSmoke") >= 0)
             gameObject.AddComponent<ForestSmokeTest>();
@@ -210,6 +213,7 @@ public class ForestWorld : MonoBehaviour {
     }
 
     void OnDestroy() {
+        sounds.Dispose();
         foreach (var material in materials) Destroy(material);
     }
 }

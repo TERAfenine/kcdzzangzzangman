@@ -15,12 +15,14 @@ public class PlayerMotor : MonoBehaviour {
     public bool IsSprinting { get; private set; }
     public bool StaminaBarVisible { get; private set; }
     CharacterController controller;
-    float pitch, fall, step;
+    float pitch, fall;
+    public bool Moving { get; private set; }
     float recoveryWait, fullBarWait;
     bool exhausted;
     void Awake() { controller = GetComponent<CharacterController>(); }
     void Update() {
         if (!GameSession.Current.Playing || GameSession.Current.Paused) return;
+        Moving = false;
         var k = Keyboard.current; var m = Mouse.current;
         if (m != null) Look(m.delta.ReadValue() * sensitivity);
         if (GameSession.Current.IsHidden) {
@@ -34,7 +36,7 @@ public class PlayerMotor : MonoBehaviour {
         float speed = IsSprinting ? runSpeed : walkSpeed;
         fall = controller.isGrounded ? -2 : fall - 20 * Time.deltaTime;
         controller.Move(((transform.right * input.x + transform.forward * input.y)*speed + Vector3.up*fall)*Time.deltaTime);
-        if (input.sqrMagnitude > .1f && controller.isGrounded) { step -= Time.deltaTime; if(step <= 0) { SoundBank.Play(transform.position, 100, .06f, .09f); step = IsSprinting ? .32f : .5f; } }
+        Moving = controller.isGrounded && Vector3.ProjectOnPlane(controller.velocity, Vector3.up).sqrMagnitude > .01f;
     }
     internal void Look(Vector2 delta) {
         transform.Rotate(0, delta.x, 0);
@@ -78,15 +80,5 @@ public class PlayerMotor : MonoBehaviour {
     }
 
     public void Teleport(Vector3 p) { controller.enabled = false; transform.position = p; controller.enabled = true; fall = 0; }
-}
-public static class SoundBank {
-    public static void Play(Vector3 position, float frequency, float volume, float duration) {
-        int count = (int)(22050 * duration); var samples = new float[count];
-        for(int i=0;i<count;i++) samples[i] = Mathf.Sin(i * frequency * Mathf.PI * 2 / 22050) * (1f-(float)i/count);
-        var clip = AudioClip.Create("Procedural sound", count, 1, 22050, false); clip.SetData(samples,0);
-        var go = new GameObject("One shot"); go.transform.position = position;
-        var source = go.AddComponent<AudioSource>(); source.clip=clip; source.volume=volume; source.spatialBlend=1; source.minDistance=2; source.maxDistance=25; source.rolloffMode=AudioRolloffMode.Linear; source.Play();
-        Object.Destroy(go,duration+.1f); Object.Destroy(clip,duration+.2f);
-    }
 }
 }

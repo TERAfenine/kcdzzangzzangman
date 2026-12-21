@@ -31,9 +31,11 @@ public class GameSession : MonoBehaviour {
     GUIStyle text, title, button, hideHint;
     public string notice="쓰레기 10개를 수거한 뒤 동쪽 점검 사다리로 가세요.";
     float noticeUntil=12;
-    void Awake() { Current=this; Time.timeScale=1; Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false; font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Arial"},24); }
+    internal GameAudio sounds;
+    void LateUpdate() { if (Playing && !Paused) sounds.Tick(this, Time.deltaTime); }
+    void Awake() { AudioListener.pause=false; Current=this; Time.timeScale=1; Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false; font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Arial"},24); }
     public void RecordPickup() {
-        Collected++; SoundBank.Play(player.transform.position,700,.2f,.15f);
+        Collected++;
         if(Collected==1) StartCoroutine(SpawnMonster());
         if(Collected==Total) { notice="모두 수거했습니다. 동쪽 사다리의 EXIT 표지로 가세요!"; noticeUntil=float.PositiveInfinity; }
     }
@@ -72,6 +74,7 @@ public class GameSession : MonoBehaviour {
     internal void EnterHiding(HidingSpot spot) {
         returnPosition = player.transform.position;
         hiddenSpot = spot;
+        sounds.Hide(true);
         hideDeadline = Time.timeAsDouble + HideLimit;
         spot.SetOccupied(player.view, true);
         player.Teleport(spot.HiddenPosition);
@@ -88,6 +91,7 @@ public class GameSession : MonoBehaviour {
     void RestoreFromHiding() {
         hiddenSpot.SetOccupied(player.view, false);
         hiddenSpot = null;
+        sounds.Hide(false);
         hidingHud.gameObject.SetActive(false);
         player.Teleport(returnPosition);
     }
@@ -140,7 +144,7 @@ public class GameSession : MonoBehaviour {
         hidingCountdown.text = $"E: 나오기    ·    남은 시간 {HideTimeRemaining:0.0}초";
     }
 
-    public void SetPause(bool value) { Paused=value; Time.timeScale=value?0:1; Cursor.lockState=value?CursorLockMode.None:CursorLockMode.Locked; Cursor.visible=value; }
+    public void SetPause(bool value) { Paused=value; AudioListener.pause=value; Time.timeScale=value?0:1; Cursor.lockState=value?CursorLockMode.None:CursorLockMode.Locked; Cursor.visible=value; }
     static readonly int Jumpscare = Animator.StringToHash("Base Layer.Jumpscare");
 
     public void Caught(Animator character) {
@@ -176,7 +180,7 @@ public class GameSession : MonoBehaviour {
         character.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         character.Play(Jumpscare, 0, 0f);
         character.Update(0f);
-        SoundBank.Play(view.transform.position, 40, .6f, .8f);
+        sounds.End(false);
         StartCoroutine(WaitForJumpscare(character));
     }
 
@@ -194,7 +198,7 @@ public class GameSession : MonoBehaviour {
         if (!Playing) return;
         if (IsHidden) RestoreFromHiding();
         Playing = false;
-        SoundBank.Play(player.transform.position, won ? 500 : 40, .6f, .8f);
+        sounds.End(won);
         ShowResult(won);
     }
 

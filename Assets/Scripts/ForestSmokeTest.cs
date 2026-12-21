@@ -394,10 +394,16 @@ public class ForestSmokeTest : MonoBehaviour {
         Check(false, "Could not photograph a visible walking monster");
     }
 
+    static bool HasSound(Component owner, string prefix, bool loop) {
+        return System.Array.Exists(owner.GetComponents<AudioSource>(),
+            s => s.clip && s.clip.name.StartsWith(prefix) && s.loop == loop);
+    }
+
     IEnumerator Run() {
         var g = GameSession.Current;
         g.SetPause(false);
         g.player.enabled = false;
+        Check(HasSound(g, "브금음", true) && !AudioListener.pause, "Exploration audio resets");
         Check(g.Collected == 0 && g.Playing && !g.ShowingJumpscare && !g.monster.gameObject.activeSelf,
             "Fresh session resets capture state and hides the monster");
         Check(g.player.Stamina == 1f && !g.player.StaminaBarVisible && !g.player.IsSprinting,
@@ -474,6 +480,11 @@ public class ForestSmokeTest : MonoBehaviour {
             brain.gameObject.SetActive(true);
             yield return new WaitForSeconds(.1f);
             Check(brain.SeesPlayer() && brain.State == MonsterBrain.Mode.Chase, "Visible player triggers chase");
+            Check(HasSound(g, "추격브금", true), "Chase music loops");
+            g.sounds.Tick(g, 13f);
+            Check(!HasSound(brain, "그랜니", false), "Monster voice waits for its interval");
+            g.sounds.Tick(g, 2f);
+            Check(HasSound(brain, "그랜니", false), "Monster speaks after 15 seconds");
             Check(Mathf.Approximately(agent.speed, g.player.runSpeed), "Chase matches sprint speed");
             Check(HasAnimation(animator, "RunFast"), "Chasing monster plays the imported RunFast clip");
 
@@ -520,6 +531,7 @@ public class ForestSmokeTest : MonoBehaviour {
             Check(g.ShowingJumpscare && !g.Playing && !g.Won && brain.State == MonsterBrain.Mode.Capture,
                 "Contact locks gameplay while the scare plays");
             Check(HasAnimation(animator, "Jumpscare"), "Contact starts the imported Jumpscare clip");
+            Check(HasSound(g, "비명소리1", false), "Jumpscare uses scream 1");
             float initialProgress = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
             g.Finish(true);
             Check(!g.Won && g.ShowingJumpscare, "Capture cannot be replaced by victory");
@@ -599,6 +611,7 @@ public class ForestSmokeTest : MonoBehaviour {
         yield return null;
         yield return null;
         Check(g.Won && !g.Playing, "Collected trash plus exit triggers victory");
+        Check(HasSound(g, "클리어-브금", false), "Victory music plays once");
         g.Finish(false);
         Check(g.Won, "Terminal state cannot change");
         phase = 1;
