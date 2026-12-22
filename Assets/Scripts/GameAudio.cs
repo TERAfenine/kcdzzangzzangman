@@ -6,6 +6,8 @@ public sealed class GameAudio {
     [SerializeField] AudioClip ambient, chase, clear;
     [SerializeField] AudioClip walk, run, wander, pursuit;
     [SerializeField] AudioClip scream, enter, leave, breathing;
+    [SerializeField] AudioClip pickup;
+    AudioSource pickupSource;
     [SerializeField] AudioClip[] voices;
     const float VoiceInterval = 15f;
     float voiceElapsed;
@@ -53,6 +55,7 @@ public sealed class GameAudio {
         cover = Source(game.gameObject, .3f);
         breath = Source(game.gameObject, .15f);
         ending = Source(game.gameObject, .35f);
+        pickupSource = Source(game.gameObject, .25f);
         Loop(exploration, ambient);
     }
 
@@ -92,6 +95,12 @@ public sealed class GameAudio {
         }
     }
 
+    public void PlayPickup() {
+        if (!pickup) return;
+        pickupSource.clip = pickup;
+        pickupSource.Play();
+    }
+
     public void Hide(bool hidden) {
         cover.clip = hidden ? enter : leave;
         cover.Play();
@@ -102,6 +111,7 @@ public sealed class GameAudio {
         exploration.Stop();
         danger.Stop();
         steps.Stop();
+        pickupSource.Stop();
         if (enemySteps.isActiveAndEnabled) enemySteps.Stop();
         if (voice.isActiveAndEnabled) voice.Stop();
         cover.Stop();

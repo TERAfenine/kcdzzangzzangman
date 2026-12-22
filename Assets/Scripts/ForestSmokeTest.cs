@@ -588,10 +588,12 @@ public class ForestSmokeTest : MonoBehaviour {
         Physics.SyncTransforms();
         g.interaction.Interact();
         Check(!small.Collected && g.interaction.Target != small, "Cover blocks collection through the glow");
+        Check(!HasSound(g, "쓰레기 줍는소리", false), "Blocked pickup stays silent");
         barrier.gameObject.SetActive(false);
         Destroy(barrier.gameObject);
         g.interaction.Interact();
         Check(small.Collected && g.Collected == 1, "Interacting at the edge of the glow collects the can");
+        Check(HasSound(g, "쓰레기 줍는소리", false), "Collection selects the non-looping pickup sound");
         small.Collect();
         g.player.Teleport(start);
         view.localRotation = initialRotation;

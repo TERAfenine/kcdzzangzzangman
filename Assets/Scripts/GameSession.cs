@@ -36,6 +36,7 @@ public class GameSession : MonoBehaviour {
     void Awake() { AudioListener.pause=false; Current=this; Time.timeScale=1; Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false; font=Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Arial"},24); }
     public void RecordPickup() {
         Collected++;
+        sounds.PlayPickup();
         if(Collected==1) StartCoroutine(SpawnMonster());
         if(Collected==Total) { notice="모두 수거했습니다. 동쪽 사다리의 EXIT 표지로 가세요!"; noticeUntil=float.PositiveInfinity; }
     }

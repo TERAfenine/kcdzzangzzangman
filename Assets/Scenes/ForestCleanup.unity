@@ -4887,6 +4887,7 @@ MonoBehaviour:
     wander: {fileID: 8300000, guid: 132111446c8992f4192b7b6b239b2097, type: 3}
     pursuit: {fileID: 8300000, guid: fec34b659841ee64889ee0e19f89143e, type: 3}
     scream: {fileID: 8300000, guid: a674c88279746b748be7cf0ea8a27c4e, type: 3}
+    pickup: {fileID: 8300000, guid: 63fc94acb50e49f58fe535d38fa0e832, type: 3}
     enter: {fileID: 8300000, guid: bf68020ade0ba574283493f6cca9add1, type: 3}
     leave: {fileID: 8300000, guid: 580b647a89f955c4a81b4a84fd661757, type: 3}
     breathing: {fileID: 8300000, guid: 568227284ac1c8c4aa581356f8426ade, type: 3}
